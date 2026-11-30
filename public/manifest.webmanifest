@@ -1,0 +1,32 @@
+{
+  "name": "ULTRON — Personal Voice AI",
+  "short_name": "ULTRON",
+  "description": "Futuristic personal voice AI assistant with Gemini 2.5 Flash, ElevenLabs streaming voice, Memory Vault, Google Calendar & YouTube intelligence, Meeting Mode, and Morning Brief.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#030406",
+  "theme_color": "#030406",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
