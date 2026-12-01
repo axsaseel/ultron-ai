@@ -13,7 +13,18 @@ import type {
   YouTubeVideoItem,
 } from "@/types/ultron";
 
-const GEMINI_MODEL = "gemini-3.8-flash";
+const GEMINI_MODEL_CANDIDATES = Array.from(
+  new Set(
+    [
+      process.env.GEMINI_MODEL,
+      "gemini-3.8-flash",
+      "gemini-3.7-flash",
+      "gemini-3.6-flash",
+      "gemini-3-flash-preview",
+      "gemini-2.5-flash",
+    ].filter((m): m is string => Boolean(m && m.trim()))
+  )
+);
 
 function getClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -21,6 +32,36 @@ function getClient(): GoogleGenAI {
     throw new Error("GEMINI_API_KEY is not configured in .env.local or Vercel environment variables.");
   }
   return new GoogleGenAI({ apiKey });
+}
+
+function isRetryableModelError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return (
+    msg.includes("404") ||
+    msg.includes("503") ||
+    msg.includes("NOT_FOUND") ||
+    msg.includes("UNAVAILABLE") ||
+    msg.includes("high demand") ||
+    msg.includes("no longer available")
+  );
+}
+
+async function generateWithFallback(
+  ai: GoogleGenAI,
+  request: Omit<Parameters<GoogleGenAI["models"]["generateContent"]>[0], "model">
+) {
+  let lastError: unknown;
+  for (const model of GEMINI_MODEL_CANDIDATES) {
+    try {
+      return await ai.models.generateContent({ ...request, model });
+    } catch (err) {
+      lastError = err;
+      if (!isRetryableModelError(err)) {
+        throw err;
+      }
+    }
+  }
+  throw lastError;
 }
 
 const MEMORY_CATEGORIES: MemoryCategory[] = [
@@ -94,8 +135,7 @@ ACTIONS & CONTEXT:
 - If the user asks to add a stock/ticker to their watchlist, set action.type = "add_watchlist" and set action.watchlistSymbol.
 - Otherwise set action.type = "none".`;
 
-  const response = await ai.models.generateContent({
-    model: GEMINI_MODEL,
+  const response = await generateWithFallback(ai, {
     contents: `KNOWN MEMORIES ABOUT BOSS:\n${memoryBlock}\n\nRECENT CONVERSATION:\n${historyBlock}\n\nLATEST MESSAGE FROM BOSS:\n${params.message}`,
     config: {
       systemInstruction,
@@ -187,8 +227,7 @@ Return:
 2. ideas: 4 high-CTR video ideas (title, hook, angle) tailored to the channel's niche and best performers.
 3. draftReplies: concise, authentic draft replies for up to 5 of the viewer comments (keeping commentId and videoId exact).`;
 
-  const response = await ai.models.generateContent({
-    model: GEMINI_MODEL,
+  const response = await generateWithFallback(ai, {
     contents: prompt,
     config: {
       responseMimeType: "application/json",
@@ -261,8 +300,7 @@ export async function summarizeMeetingTranscript(params: {
 }): Promise<MeetingSummaryResult> {
   const ai = getClient();
 
-  const response = await ai.models.generateContent({
-    model: GEMINI_MODEL,
+  const response = await generateWithFallback(ai, {
     contents: `Known context/people: ${params.memories
       .slice(0, 10)
       .map((m) => `[${m.category}] ${m.content}`)
@@ -338,8 +376,7 @@ INSTRUCTIONS:
     ### Watchlist Intel
     End the markdown with: **${disclaimer}**`;
 
-  const response = await ai.models.generateContent({
-    model: GEMINI_MODEL,
+  const response = await generateWithFallback(ai, {
     contents: prompt,
     config: {
       tools: [{ googleSearch: {} }],
