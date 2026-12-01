@@ -52,9 +52,20 @@ export async function GET(req: NextRequest) {
   });
 
   if (!tokenRes.ok) {
-    return NextResponse.redirect(`${origin}${returnTo}?google_error=token_exchange_failed`);
-  }
+  const errorDetails = await tokenRes.json().catch(() => ({}));
 
+  console.error("Google OAuth token exchange failed:", {
+    status: tokenRes.status,
+    error: errorDetails.error,
+    description: errorDetails.error_description,
+  });
+
+  const error = errorDetails.error || "token_exchange_failed";
+
+  return NextResponse.redirect(
+    `${origin}${returnTo}?google_error=${encodeURIComponent(error)}`
+  );
+}
   const tokens = (await tokenRes.json()) as {
     access_token: string;
     refresh_token?: string;
