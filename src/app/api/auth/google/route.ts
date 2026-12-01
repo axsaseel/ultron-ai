@@ -30,12 +30,7 @@ export async function GET(req: NextRequest) {
       ? [...GOOGLE_READONLY_SCOPES, ...GOOGLE_WRITE_SCOPES]
       : GOOGLE_READONLY_SCOPES;
 
-  const cookieStore = await cookies();
-  cookieStore.set(
-    GOOGLE_STATE_COOKIE,
-    encryptJson({ state, returnTo, mode }),
-    buildSessionCookieOptions(600)
-  );
+  const stateCookie = encryptJson({ state, returnTo, mode });
 
   const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   authUrl.searchParams.set("client_id", process.env.GOOGLE_CLIENT_ID!);
@@ -47,5 +42,12 @@ export async function GET(req: NextRequest) {
   authUrl.searchParams.set("prompt", "consent");
   authUrl.searchParams.set("state", state);
 
-  return NextResponse.redirect(authUrl.toString());
-}
+ const response = NextResponse.redirect(authUrl.toString());
+
+response.cookies.set(
+  GOOGLE_STATE_COOKIE,
+  stateCookie,
+  buildSessionCookieOptions(600)
+);
+
+return response;}
