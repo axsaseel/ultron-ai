@@ -1,5 +1,32 @@
 import { NextRequest, NextResponse } from "next/server";
 
+const FALLBACK_PREMADE_VOICE_ID = "JBFqnCBsd6RMkjVDRZzb";
+
+async function streamFromElevenLabs(apiKey: string, voiceId: string, text: string) {
+  const elevenUrl = `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(
+    voiceId
+  )}/stream?optimize_streaming_latency=3&output_format=mp3_44100_128`;
+
+  return fetch(elevenUrl, {
+    method: "POST",
+    headers: {
+      "xi-api-key": apiKey,
+      "Content-Type": "application/json",
+      Accept: "audio/mpeg",
+    },
+    body: JSON.stringify({
+      text: text.slice(0, 2500),
+      model_id: "eleven_multilingual_v2",
+      voice_settings: {
+        stability: 0.45,
+        similarity_boost: 0.82,
+        style: 0.35,
+        use_speaker_boost: true,
+      },
+    }),
+  });
+}
+
 export async function POST(req: NextRequest) {
   try {
     const apiKey = process.env.ELEVENLABS_API_KEY?.trim();
@@ -28,28 +55,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Text is required." }, { status: 400 });
     }
 
-    const elevenUrl = `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(
-      voiceId
-    )}/stream?optimize_streaming_latency=3&output_format=mp3_44100_128`;
+    let usedFallback = false;
+    let upstream = await streamFromElevenLabs(apiKey, voiceId, text);
 
-    const upstream = await fetch(elevenUrl, {
-      method: "POST",
-      headers: {
-        "xi-api-key": apiKey,
-        "Content-Type": "application/json",
-        Accept: "audio/mpeg",
-      },
-      body: JSON.stringify({
-        text: text.slice(0, 2500),
-        model_id: "eleven_multilingual_v2",
-        voice_settings: {
-          stability: 0.45,
-          similarity_boost: 0.82,
-          style: 0.35,
-          use_speaker_boost: true,
-        },
-      }),
-    });
+    if (upstream.status === 402 && voiceId !== FALLBACK_PREMADE_VOICE_ID) {
+      await upstream.body?.cancel().catch(() => undefined);
+      usedFallback = true;
+      upstream = await streamFromElevenLabs(apiKey, FALLBACK_PREMADE_VOICE_ID, text);
+    }
 
     if (!upstream.ok || !upstream.body) {
       const errText = await upstream.text().catch(() => "ElevenLabs stream failed");
@@ -62,6 +75,7 @@ export async function POST(req: NextRequest) {
         "Content-Type": "audio/mpeg",
         "Cache-Control": "no-store, no-cache, must-revalidate",
         "Transfer-Encoding": "chunked",
+        ...(usedFallback ? { "X-Ultron-Voice-Fallback": FALLBACK_PREMADE_VOICE_ID } : {}),
       },
     });
   } catch (err) {
