@@ -17,10 +17,10 @@ const GEMINI_MODEL_CANDIDATES = Array.from(
   new Set(
     [
       process.env.GEMINI_MODEL,
+      "gemini-3-flash-preview",
+      "gemini-3.6-flash",
       "gemini-3.8-flash",
       "gemini-3.7-flash",
-      "gemini-3.6-flash",
-      "gemini-3-flash-preview",
       "gemini-2.5-flash",
     ].filter((m): m is string => Boolean(m && m.trim()))
   )
@@ -41,6 +41,7 @@ function isRetryableModelError(err: unknown): boolean {
     msg.includes("503") ||
     msg.includes("NOT_FOUND") ||
     msg.includes("UNAVAILABLE") ||
+    msg.includes("TIMEOUT") ||
     msg.includes("high demand") ||
     msg.includes("no longer available")
   );
@@ -53,7 +54,12 @@ async function generateWithFallback(
   let lastError: unknown;
   for (const model of GEMINI_MODEL_CANDIDATES) {
     try {
-      return await ai.models.generateContent({ ...request, model });
+      return await Promise.race([
+        ai.models.generateContent({ ...request, model }),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error(`TIMEOUT waiting for ${model}`)), 12000)
+        ),
+      ]);
     } catch (err) {
       lastError = err;
       if (!isRetryableModelError(err)) {
