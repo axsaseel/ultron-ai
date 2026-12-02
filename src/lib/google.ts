@@ -23,6 +23,7 @@ export const GOOGLE_READONLY_SCOPES = [
 export const GOOGLE_WRITE_SCOPES = [
   "https://www.googleapis.com/auth/calendar.events",
   "https://www.googleapis.com/auth/youtube.force-ssl",
+  "https://www.googleapis.com/auth/gmail.send",
 ];
 
 export interface StoredGoogleSession {
