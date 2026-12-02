@@ -15,6 +15,7 @@ export const GOOGLE_READONLY_SCOPES = [
   "openid",
   "email",
   "profile",
+  "https://www.googleapis.com/auth/gmail.readonly",
   "https://www.googleapis.com/auth/youtube.readonly",
   "https://www.googleapis.com/auth/calendar.readonly",
 ];
